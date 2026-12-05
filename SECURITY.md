@@ -1,35 +1,37 @@
 # Security
 
-このプラグインはあなたの端末で hook としてシェルスクリプトと Python を実行します。
-インストール前に何をするかを把握できるよう、挙動をすべて書いておきます。
-コードは合計 300 行程度なので、読んで確かめることを勧めます。
+English | [日本語](SECURITY.ja.md)
 
-## 何をするか
+These plugins run shell scripts and Python on your machine as hooks.
+Everything they do is written down here so you know what to expect before installing.
+The code is about 700 lines in total, so reading it to check is recommended.
 
-| 対象 | 内容 |
+## What they do
+
+| Area | Details |
 |---|---|
-| 実行するもの | `bash`、`python3`（標準ライブラリのみ）、`tmux` |
-| 書き込む場所 | `~/.claude/statusline/` 配下の `state[-<pane>].json` / `busy[-<pane>].json` / `agents[-<pane>].json` / `.lock` のみ（`<pane>` は tmux ペイン id。セッション終了時に自分のペインの分を削除する）（`NEKO_DIR` で変更可） |
-| tmux 操作 | 自分のウィンドウへのペイン作成・削除、`send-keys` によるプロンプトへのパス挿入、`set-buffer` |
-| 読む場所 | tree は起点ディレクトリ配下のファイル名のみ。ファイル内容は読まない。表示言語を決めるため `~/.claude/settings.json`（`CLAUDE_CONFIG_DIR` があればその下）の `language` の値だけを読む |
+| Runs | `bash`, `python3` (standard library only), `tmux` |
+| Writes | Only `state[-<pane>].json` / `busy[-<pane>].json` / `agents[-<pane>].json` / `.lock` under `~/.claude/statusline/` (`<pane>` is the tmux pane id; a session deletes its own pane's files when it ends) (changeable with `NEKO_DIR`) |
+| tmux | Creates and removes panes in its own window, inserts paths into the prompt with `send-keys`, `set-buffer` |
+| Reads | tree reads only file names under its root directory, never file contents. To pick the display language, only the `language` value of `~/.claude/settings.json` (under `CLAUDE_CONFIG_DIR` if set) is read |
 
-## 何をしないか
+## What they don't do
 
-- ネットワークアクセスをしない（`urllib` / `requests` / `curl` などは一切使わない）
-- `sudo` や権限昇格をしない
-- hook は標準出力に何も書かない。Claude の文脈にテキストを注入する経路を持たない
-- `~/.claude/statusline/` 以外のファイルを書き換えない。設定ファイルには触れない
-- 外部パッケージをインストールしない。依存は `tmux` と `python3` だけ
+- No network access (`urllib` / `requests` / `curl` and the like are never used)
+- No `sudo` or privilege escalation
+- Hooks write nothing to stdout, so there is no path for injecting text into Claude's context
+- No files outside `~/.claude/statusline/` are modified. Settings files are never touched
+- No external packages are installed. The only dependencies are `tmux` and `python3`
 
-`statusLine` 用の `cat.py` は Claude Code が渡す JSON を読み、モデル名とカレントディレクトリを画面下に表示します。猫ペイン用に、そのうちコンテキスト使用率・モデル名・セッション ID・サブスクの利用枠（使用率とリセット時刻）だけを状態ファイルへ書き出します。
+The statusLine script `cat.py` reads the JSON that Claude Code passes to it and shows the model name and current directory at the bottom of the screen. For the cat pane, it writes only the context usage, model name, session ID and subscription usage limits (percentage and reset time) to the state file.
 
-## 改ざん対策
+## Tamper protection
 
-- リリースはタグで行い、タグとコミットは作者の SSH 鍵で署名しています
-- `main` ブランチは force-push と削除を禁止し、署名付きコミットのみ受け付けます
-- インストール時はタグで固定することを勧めます（README の「バージョンを固定する」を参照）
+- Releases are made with tags, and tags and commits are signed with the author's SSH key
+- The `main` branch forbids force-pushes and deletion, and accepts only signed commits
+- Pinning a tag when you install is recommended (see "Pin a version" in [README.md](README.md))
 
-署名の検証:
+Verifying the signature:
 
 ```
 git clone https://github.com/devil-works/claude-neko
@@ -37,8 +39,8 @@ cd claude-neko
 git verify-tag v0.2.0
 ```
 
-作者の署名鍵は GitHub アカウント devil-works に SSH signing key として登録しており、GitHub 上のコミットとタグには Verified バッジが付きます。
+The author's signing key is registered as an SSH signing key on the GitHub account devil-works, so commits and tags on GitHub show a Verified badge.
 
-## 報告
+## Reporting
 
-問題を見つけたら GitHub の Issue か Security Advisory で知らせてください。
+If you find a problem, please report it through a GitHub Issue or a Security Advisory.

@@ -2,5 +2,5 @@
   "name": "neko",
   "author": {"name": "devil-works"},
   "version": "0.2.0",
-  "description": "tmux ペインで飼うコンテキスト残量猫。Claude 起動時に下ペインへ自動で現れる"
+  "description": "A cat in a tmux pane whose face changes with how much context is left. It appears in a pane below Claude when it starts"
 }

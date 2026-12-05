@@ -2,5 +2,5 @@
   "name": "tree",
   "author": {"name": "devil-works"},
   "version": "0.1.1",
-  "description": "tmux 左ペインのディレクトリツリー。選んだパスを tmux バッファにコピー、または Claude のプロンプトへ直接挿入"
+  "description": "A directory tree in a tmux left pane. Copy the selected path to the tmux buffer or insert it straight into Claude's prompt"
 }

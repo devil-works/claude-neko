@@ -1,17 +1,19 @@
 # claude-neko
 
-Claude Code を tmux で飼うための 2 つのプラグイン。
+English | [日本語](README.ja.md)
 
-- **neko** — コンテキスト残量で表情が変わる猫。`claude` を起動すると下ペインに自動で現れ、作業中は動き、サブエージェントが走ると子猫が並ぶ
-- **tree** — 左ペインのディレクトリツリー。`Enter` / 右クリックで選んだパスを Claude のプロンプトへ挿入、`y` で tmux バッファへコピー
+Two plugins for keeping Claude Code in tmux.
 
-依存は tmux と python3（標準ライブラリのみ）。Linux / macOS / WSL で動く。tmux の中で `claude` を起動することが前提で、tmux が無い環境ではペインは開かない。
+- **neko** — a cat whose face changes with how much context is left. It appears in a pane below `claude` when you start it, moves around while Claude works, and lines up kittens while subagents run
+- **tree** — a directory tree in a left pane. `Enter` / right-click inserts the selected path into Claude's prompt, `y` copies it to the tmux buffer
 
-このプラグインは hook としてあなたの端末でスクリプトを実行する。何をして何をしないかは [SECURITY.md](SECURITY.md) にまとめてある。
+Requires tmux and python3 (standard library only). Works on Linux, macOS and WSL. It assumes you start `claude` inside tmux; outside tmux, no panes are opened.
 
-## インストール
+These plugins run scripts on your machine as hooks. What they do and do not do is described in [SECURITY.md](SECURITY.md).
 
-Claude Code 内で:
+## Install
+
+Inside Claude Code:
 
 ```
 /plugin marketplace add devil-works/claude-neko
@@ -19,9 +21,9 @@ Claude Code 内で:
 /plugin install tree@claude-neko
 ```
 
-### バージョンを固定する
+### Pin a version
 
-`main` の最新を追いたくない場合は、`~/.claude/settings.json` でタグを指定して登録する。以後の更新は自分でタグを上げるまで取り込まれない。
+If you don't want to follow the latest `main`, register the marketplace with a tag in `~/.claude/settings.json`. Updates are not picked up until you change the tag yourself.
 
 ```json
 {
@@ -33,11 +35,11 @@ Claude Code 内で:
 }
 ```
 
-タグとコミットは作者の SSH 鍵で署名してある。`git verify-tag v0.2.0` で検証できる。
+Tags and commits are signed with the author's SSH key. Verify with `git verify-tag v0.2.0`.
 
-### statusLine の設定（neko に必要）
+### statusLine setup (required for neko)
 
-猫はステータスライン用スクリプト `cat.py` が書き出す状態ファイルを読む。statusLine はプラグインから登録できないため、`~/.claude/settings.json` に追加する。
+The cat reads a state file written by the status line script `cat.py`. Plugins cannot register a statusLine, so add it to `~/.claude/settings.json`.
 
 ```json
 {
@@ -49,48 +51,48 @@ Claude Code 内で:
 }
 ```
 
-`cat.py` 自体はモデル名とカレントディレクトリを控えめに表示するだけ。
+`cat.py` itself only shows the model name and current directory, quietly.
 
-### tmux の外から起動する場合
+### Starting from outside tmux
 
-`bin/claude-neko` を PATH に置くと、tmux セッションを作って `claude` を起動する。引数はそのまま `claude` に渡る。
+Put `bin/claude-neko` on your PATH and it creates a tmux session and starts `claude` in it. Arguments are passed through to `claude`.
 
 ```
 ln -s ~/.claude/plugins/marketplaces/claude-neko/bin/claude-neko ~/.local/bin/claude-neko
 claude-neko --resume
 ```
 
-すでに tmux の中なら何もいらない。`claude` と打つだけでペインが揃う。
+If you are already inside tmux, nothing else is needed. Just type `claude` and the panes appear.
 
-## 表示言語
+## Display language
 
-猫とツリーの文言は日本語・英語・韓国語・中国語（簡体字）に対応している。次の順で最初に決まったものを使う。
+The cat and tree text is available in Japanese, English, Korean and Simplified Chinese. The first of these that matches is used:
 
-1. 環境変数 `NEKO_LANG`（`ja` / `en` / `ko` / `zh`）
-2. Claude Code の `~/.claude/settings.json` の `language`（`日本語`・`English`・`한국어`・`中文` など）
-3. ロケール（`LC_ALL` / `LC_MESSAGES` / `LANG`）
-4. どれにも当てはまらなければ英語
+1. The `NEKO_LANG` environment variable (`ja` / `en` / `ko` / `zh`)
+2. `language` in Claude Code's `~/.claude/settings.json` (`日本語`, `English`, `한국어`, `中文`, etc.)
+3. The locale (`LC_ALL` / `LC_MESSAGES` / `LANG`)
+4. English, if none of the above matches
 
-言語はペインを開いたときに決まる。変えたら Claude を再起動するか、ペインを開き直す。見出しの `context neko` と `token` は訳さない。
+The language is chosen when a pane opens. After changing it, restart Claude or reopen the pane. The `context neko` and `token` headings are not translated.
 
-## 状態ファイル
+## State files
 
-`~/.claude/statusline/` に `state-<pane>.json` / `busy-<pane>.json` / `agents-<pane>.json` を書く。`<pane>` は Claude が動いている tmux ペインの id（`%5` なら `5`）で、同時に複数のセッションを開いても猫どうしが混ざらない。ペインごとのファイルはセッション終了時に消える。tmux の外では `state.json` などの共通の名前になる。環境変数 `NEKO_DIR` で場所を変えられる。
+The plugins write `state-<pane>.json` / `busy-<pane>.json` / `agents-<pane>.json` to `~/.claude/statusline/`. `<pane>` is the id of the tmux pane Claude runs in (`5` for `%5`), so cats don't mix even with several sessions open at once. Per-pane files are deleted when the session ends. Outside tmux, shared names such as `state.json` are used. Set `NEKO_DIR` to change the location.
 
-バーの `▒` は起動時点（システムプロンプトなど）で埋まっていた分、`█` はそれ以降の会話で増えた分。
+In the context bar, `▒` is what was already used at startup (system prompt and so on) and `█` is what the conversation has added since.
 
-その下の 2 本は Claude.ai サブスクの利用枠（5 時間枠と週枠）で、リセット時刻も出す。statusLine に渡される `rate_limits` をそのまま使うので、API キーで使っている場合や最初の応答の前は「未取得」、リセット時刻を過ぎて値が古くなったら「リセット済み」と出る。`/usage` にあるモデル別の週枠は statusLine に渡されないため表示できない。
+The two bars below it are the Claude.ai subscription usage limits (the 5-hour and weekly windows), with their reset times. They come straight from the `rate_limits` field passed to the statusLine, so with an API key or before the first response they show "no data yet", and once the reset time has passed they show "reset". The per-model weekly limit in `/usage` is not passed to the statusLine, so it cannot be shown.
 
-## 開発
+## Development
 
-ローカルのクローンをマーケットプレイスとして登録すると、編集がそのまま反映される。
+Register your local clone as a marketplace and edits take effect directly.
 
 ```
 /plugin marketplace add ~/src/claude-neko
 ```
 
-変更後は `/reload-plugins` か Claude を再起動する。
+After a change, run `/reload-plugins` or restart Claude.
 
-## ライセンス
+## License
 
 MIT
