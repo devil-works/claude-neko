@@ -27,13 +27,13 @@ Claude Code 内で:
 {
   "extraKnownMarketplaces": {
     "claude-neko": {
-      "source": {"source": "github", "repo": "devil-works/claude-neko", "ref": "v0.1.1"}
+      "source": {"source": "github", "repo": "devil-works/claude-neko", "ref": "v0.2.0"}
     }
   }
 }
 ```
 
-タグとコミットは作者の SSH 鍵で署名してある。`git verify-tag v0.1.1` で検証できる。
+タグとコミットは作者の SSH 鍵で署名してある。`git verify-tag v0.2.0` で検証できる。
 
 ### statusLine の設定（neko に必要）
 

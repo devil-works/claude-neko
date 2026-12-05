@@ -34,7 +34,7 @@
 ```
 git clone https://github.com/devil-works/claude-neko
 cd claude-neko
-git verify-tag v0.1.1
+git verify-tag v0.2.0
 ```
 
 作者の署名鍵は GitHub アカウント devil-works に SSH signing key として登録しており、GitHub 上のコミットとタグには Verified バッジが付きます。
