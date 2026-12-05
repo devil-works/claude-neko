@@ -62,6 +62,17 @@ claude-neko --resume
 
 すでに tmux の中なら何もいらない。`claude` と打つだけでペインが揃う。
 
+## 表示言語
+
+猫とツリーの文言は日本語・英語・韓国語・中国語（簡体字）に対応している。次の順で最初に決まったものを使う。
+
+1. 環境変数 `NEKO_LANG`（`ja` / `en` / `ko` / `zh`）
+2. Claude Code の `~/.claude/settings.json` の `language`（`日本語`・`English`・`한국어`・`中文` など）
+3. ロケール（`LC_ALL` / `LC_MESSAGES` / `LANG`）
+4. どれにも当てはまらなければ英語
+
+言語はペインを開いたときに決まる。変えたら Claude を再起動するか、ペインを開き直す。見出しの `context neko` と `token` は訳さない。
+
 ## 状態ファイル
 
 `~/.claude/statusline/` に `state-<pane>.json` / `busy-<pane>.json` / `agents-<pane>.json` を書く。`<pane>` は Claude が動いている tmux ペインの id（`%5` なら `5`）で、同時に複数のセッションを開いても猫どうしが混ざらない。ペインごとのファイルはセッション終了時に消える。tmux の外では `state.json` などの共通の名前になる。環境変数 `NEKO_DIR` で場所を変えられる。

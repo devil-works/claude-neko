@@ -11,7 +11,7 @@
 | 実行するもの | `bash`、`python3`（標準ライブラリのみ）、`tmux` |
 | 書き込む場所 | `~/.claude/statusline/` 配下の `state[-<pane>].json` / `busy[-<pane>].json` / `agents[-<pane>].json` / `.lock` のみ（`<pane>` は tmux ペイン id。セッション終了時に自分のペインの分を削除する）（`NEKO_DIR` で変更可） |
 | tmux 操作 | 自分のウィンドウへのペイン作成・削除、`send-keys` によるプロンプトへのパス挿入、`set-buffer` |
-| 読む場所 | tree は起点ディレクトリ配下のファイル名のみ。ファイル内容は読まない |
+| 読む場所 | tree は起点ディレクトリ配下のファイル名のみ。ファイル内容は読まない。表示言語を決めるため `~/.claude/settings.json`（`CLAUDE_CONFIG_DIR` があればその下）の `language` の値だけを読む |
 
 ## 何をしないか
 

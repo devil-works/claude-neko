@@ -2,10 +2,23 @@
 # tmux ペインで動くディレクトリツリー。選んだパスを tmux バッファに入れるか、Claude のペインへ直接打ち込む
 # 使い方: tree.py <Claude の pane id> [起点ディレクトリ]
 import curses, os, subprocess, sys
+from lang import detect
 
 PANE = sys.argv[1] if len(sys.argv) > 1 else ""
 ROOT = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else ".")
-HELP = "↑↓ move  → ← open/close  Enter/右click insert  y copy  a-z jump  . hidden  q quit"
+# 表示文言。言語は起動時に一度だけ決める (変えたらツリーペインを開き直す)
+TEXT = {
+    "ja": {"help": "↑↓ 移動  →← 開閉  Enter/右クリック 挿入  y コピー  a-z ジャンプ  . 隠しファイル  q 終了",
+           "inserted": "挿入: ", "copied": "コピー (prefix+] で貼り付け): "},
+    "en": {"help": "↑↓ move  → ← open/close  Enter/right-click insert  y copy  a-z jump  . hidden  q quit",
+           "inserted": "inserted: ", "copied": "copied (prefix+] to paste): "},
+    "ko": {"help": "↑↓ 이동  →← 열기/닫기  Enter/우클릭 삽입  y 복사  a-z 점프  . 숨김 파일  q 종료",
+           "inserted": "삽입: ", "copied": "복사됨 (prefix+] 로 붙여넣기): "},
+    "zh": {"help": "↑↓ 移动  →← 展开/折叠  Enter/右键 插入  y 复制  a-z 跳转  . 隐藏文件  q 退出",
+           "inserted": "已插入: ", "copied": "已复制 (prefix+] 粘贴): "},
+}
+T = TEXT[detect()]
+HELP = T["help"]
 
 def children(path, hidden):
     try:
@@ -79,10 +92,10 @@ def main(scr):
             hidden = not hidden
         elif ch in (curses.KEY_ENTER, 10, 13):
             tmux("send-keys", "-t", PANE, "-l", p + " ")
-            msg = "inserted: " + p
+            msg = T["inserted"] + p
         elif ch == ord("y"):
             tmux("set-buffer", "--", p)
-            msg = "copied (prefix+] to paste): " + p
+            msg = T["copied"] + p
         elif 0x20 < ch < 0x7F and rows:
             # 押した文字で始まる名前へジャンプ (現在位置の次から探し、末尾まで無ければ先頭に戻る)
             c = chr(ch).lower()
@@ -101,6 +114,6 @@ def main(scr):
                     opened.symmetric_difference_update({p})
                 elif b & (curses.BUTTON3_PRESSED | curses.BUTTON3_CLICKED | curses.BUTTON3_RELEASED):
                     tmux("send-keys", "-t", PANE, "-l", p + " ")
-                    msg = "inserted: " + p
+                    msg = T["inserted"] + p
 
 curses.wrapper(main)

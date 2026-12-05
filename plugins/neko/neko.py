@@ -3,6 +3,7 @@
 # cat.py (statusLine) が書く state.json を読み、使用率に応じて表情・汗・震えが変わる
 # 使い方: neko.py [Claude の pane id]  (省略時は tmux 外用の共通ファイルを読む)
 import curses, json, os, sys, time, random, unicodedata
+from lang import detect
 
 D = os.environ.get("NEKO_DIR") or os.path.expanduser("~/.claude/statusline")
 _pane = (sys.argv[1] if len(sys.argv) > 1 else "").lstrip("%")
@@ -12,21 +13,46 @@ BATON = [" /", " \\", "♪＼"]
 FPS = 8
 AGENT_TTL = 3600   # SubagentStop を取りこぼした子猫はこの秒数で消す
 
+# 表示文言。言語は起動時に一度だけ決める (変えたら猫ペインを開き直す)
+TEXT = {
+    "ja": {"moods": ["のんびり", "ちょっと暑い", "汗だく", "つらい...", "泣いてる", "限界!!"],
+           "sleep": "zzz (待機中)", "busy": "? 考え中", "wait": "! 入力待ち", "idle": "- ひと休み",
+           "agents": "~ %d 匹のエージェントを指揮中", "base": "(起動時 %d%%)",
+           "five_hour": "5時間枠", "seven_day": "週枠",
+           "none": "未取得", "reset": "リセット済み", "until": "{t} まで"},
+    "en": {"moods": ["relaxed", "getting warm", "sweating", "struggling...", "crying", "at the limit!!"],
+           "sleep": "zzz (waiting)", "busy": "? thinking", "wait": "! waiting for you", "idle": "- idle",
+           "agents": "~ conducting %d agents", "base": "(at start %d%%)",
+           "five_hour": "5-hour", "seven_day": "weekly",
+           "none": "no data yet", "reset": "reset", "until": "until {t}"},
+    "ko": {"moods": ["느긋함", "조금 더워", "땀범벅", "힘들어...", "울고 있어", "한계!!"],
+           "sleep": "zzz (대기 중)", "busy": "? 생각 중", "wait": "! 입력 대기", "idle": "- 휴식",
+           "agents": "~ 에이전트 %d개 지휘 중", "base": "(시작 시 %d%%)",
+           "five_hour": "5시간", "seven_day": "주간",
+           "none": "데이터 없음", "reset": "초기화됨", "until": "{t}까지"},
+    "zh": {"moods": ["悠闲", "有点热", "满头大汗", "好难受...", "哭了", "极限!!"],
+           "sleep": "zzz (待机中)", "busy": "? 思考中", "wait": "! 等待输入", "idle": "- 休息",
+           "agents": "~ 正在指挥 %d 个代理", "base": "(启动时 %d%%)",
+           "five_hour": "5小时", "seven_day": "每周",
+           "none": "暂无数据", "reset": "已重置", "until": "至 {t}"},
+}
+T = TEXT[detect()]
+
 # (上限%, 目, 口, ラベル, 色番号, 汗の発生率, 震え幅)
 MOODS = [
-    (30,  "^ ^", "w", "のんびり",     1, 0.00, 0),
-    (50,  "o o", "w", "ちょっと暑い", 2, 0.10, 0),
-    (65,  "o o", "~", "汗だく",       3, 0.35, 0),
-    (80,  "> <", "~", "つらい...",    4, 0.55, 1),
-    (90,  "T T", "o", "泣いてる",     5, 0.75, 1),
-    (101, "x x", "O", "限界!!",       6, 0.95, 2),
+    (30,  "^ ^", "w", T["moods"][0], 1, 0.00, 0),
+    (50,  "o o", "w", T["moods"][1], 2, 0.10, 0),
+    (65,  "o o", "~", T["moods"][2], 3, 0.35, 0),
+    (80,  "> <", "~", T["moods"][3], 4, 0.55, 1),
+    (90,  "T T", "o", T["moods"][4], 5, 0.75, 1),
+    (101, "x x", "O", T["moods"][5], 6, 0.95, 2),
 ]
 TAIL = ["~", "-", "~", "_"]
 THINK = [".", "o", "?", "?", "?", " "]
 FLAME = [" ) ( ", " ( ) ", ") ( )", "( ) ("]
 
-# サブスクの利用枠: (state.json のキー, 表示名, リセット時刻の書式)
-RATES = [("five_hour", "5時間", "%H:%M"), ("seven_day", "週", "%m/%d %H:%M")]
+# サブスクの利用枠: (state.json のキー, リセット時刻の書式)。表示名は TEXT の同じキー
+RATES = [("five_hour", "%H:%M"), ("seven_day", "%m/%d %H:%M")]
 
 def dwidth(s):
     return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in s)
@@ -77,9 +103,9 @@ def left_panel(state, mode, n_agents, used, base, size, col, label, w, h, C, DIM
     size_s = ("%dM" % (size // 1000000)) if size >= 1000000 else (("%dk" % (size // 1000)) if size else "?")
     ops.append((0, 1, "context neko", DIM | curses.A_BOLD))
     if n_agents:
-        st = ("~ conducting %d agents" % n_agents, C(0))
+        st = (T["agents"] % n_agents, C(0))
     else:
-        st = {"busy": ("? thinking", C(0)), "wait": ("! waiting for you", C(2))}.get(mode, ("- idle", DIM))
+        st = {"busy": (T["busy"], C(0)), "wait": (T["wait"], C(2))}.get(mode, (T["idle"], DIM))
     ops.append((0, 15, st[0], st[1]))
     # 起動時点 (システムプロンプト等) は ▒、それ以降の会話で使った分は █
     b, f, e = bar(used, bw, base)
@@ -87,7 +113,7 @@ def left_panel(state, mode, n_agents, used, base, size, col, label, w, h, C, DIM
     num = "%3d%% / %s" % (int(used), size_s)
     ops.append((1, 2 + bw, num, col | curses.A_BOLD))
     if base >= 1:
-        ops.append((1, 3 + bw + len(num), "(起動時 %d%%)" % int(base), DIM))
+        ops.append((1, 3 + bw + len(num), T["base"] % int(base), DIM))
     ops.append((2, 1, label, col | curses.A_BOLD))
     ops.append((2, 2 + dwidth(label), str(state.get("model", "")), DIM))
 
@@ -96,26 +122,27 @@ def left_panel(state, mode, n_agents, used, base, size, col, label, w, h, C, DIM
     rate = state.get("rate") if isinstance(state.get("rate"), dict) else None
     if h > 4:
         ops.append((4, 1, "token", DIM | curses.A_BOLD))
-    for i, (key, name, fmt) in enumerate(RATES):
+    for i, (key, fmt) in enumerate(RATES):
+        name = T[key]
         y = 5 + i
         if y >= h:
             break
         r = (rate or {}).get(key)
         if not isinstance(r, dict) or r.get("used_percentage") is None:
-            ops += [(y, 1, "░" * bw, DIM), (y, 2 + bw, "  -%% %s枠 未取得" % name, DIM)]
+            ops += [(y, 1, "░" * bw, DIM), (y, 2 + bw, "  -%% %s %s" % (name, T["none"]), DIM)]
             continue
         resets = r.get("resets_at") or 0
         if resets and now >= resets:
-            ops += [(y, 1, "░" * bw, DIM), (y, 2 + bw, "  -%% %s枠 リセット済み" % name, DIM)]
+            ops += [(y, 1, "░" * bw, DIM), (y, 2 + bw, "  -%% %s %s" % (name, T["reset"]), DIM)]
             continue
         pct = max(0.0, min(100.0, float(r["used_percentage"])))
         rc = C(mood_of(pct)[1][4] - 1)
         _, f, e = bar(pct, bw)
         ops += [(y, 1, "█" * f, rc), (y, 1 + f, "░" * e, DIM)]
-        txt = "%3d%% %s枠" % (int(pct), name)
+        txt = "%3d%% %s" % (int(pct), name)
         ops.append((y, 2 + bw, txt, rc | curses.A_BOLD))
         if resets:
-            ops.append((y, 3 + bw + dwidth(txt), time.strftime(fmt, time.localtime(resets)) + " まで", DIM))
+            ops.append((y, 3 + bw + dwidth(txt), T["until"].format(t=time.strftime(fmt, time.localtime(resets))), DIM))
     return ops
 
 def main(scr):
@@ -173,7 +200,7 @@ def main(scr):
             if now < blink_until:
                 eyes = "- -"
         if not has:
-            eyes, mouth, label = "- -", "z", "zzz (待機中)"
+            eyes, mouth, label = "- -", "z", T["sleep"]
             col = DIM
 
         # 稼働状態: busy=走る / wait=こっちを見る / idle=のんびり散歩
