@@ -64,7 +64,9 @@ claude-neko --resume
 
 ## 状態ファイル
 
-`~/.claude/statusline/` に `state.json` / `busy.json` / `agents.json` を書く。環境変数 `NEKO_DIR` で場所を変えられる。
+`~/.claude/statusline/` に `state-<pane>.json` / `busy-<pane>.json` / `agents-<pane>.json` を書く。`<pane>` は Claude が動いている tmux ペインの id（`%5` なら `5`）で、同時に複数のセッションを開いても猫どうしが混ざらない。ペインごとのファイルはセッション終了時に消える。tmux の外では `state.json` などの共通の名前になる。環境変数 `NEKO_DIR` で場所を変えられる。
+
+バーの `▒` は起動時点（システムプロンプトなど）で埋まっていた分、`█` はそれ以降の会話で増えた分。
 
 ## 開発
 

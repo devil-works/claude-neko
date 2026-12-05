@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 # tmux ペインで動くコンテキスト残量猫
 # cat.py (statusLine) が書く state.json を読み、使用率に応じて表情・汗・震えが変わる
-import curses, json, os, time, random, unicodedata
+# 使い方: neko.py [Claude の pane id]  (省略時は tmux 外用の共通ファイルを読む)
+import curses, json, os, sys, time, random, unicodedata
 
 D = os.environ.get("NEKO_DIR") or os.path.expanduser("~/.claude/statusline")
-STATE, BUSY, AGENTS = D + "/state.json", D + "/busy.json", D + "/agents.json"
+_pane = (sys.argv[1] if len(sys.argv) > 1 else "").lstrip("%")
+_suf = "-" + _pane if _pane else ""
+STATE, BUSY, AGENTS = (D + "/%s%s.json" % (n, _suf) for n in ("state", "busy", "agents"))
 BATON = [" /", " \\", "♪＼"]
 FPS = 8
 AGENT_TTL = 3600   # SubagentStop を取りこぼした子猫はこの秒数で消す
@@ -98,6 +101,7 @@ def main(scr):
         has = "used" in state
         used = max(0.0, min(100.0, float(state.get("used", 0)))) if has else 0.0
         size = state.get("size") or 0
+        base = max(0.0, min(used, float(state.get("base", 0)))) if has else 0.0
         mi, (_, eyes, mouth, label, ci, sweat, trem) = mood_of(used)
         col = C(ci - 1)
 
@@ -206,6 +210,7 @@ def main(scr):
         if w > 40:
             bw = max(10, min(30, w - cw - 30))
             fill = int(round(used / 100.0 * bw))
+            bfill = min(fill, int(round(base / 100.0 * bw)))
             size_s = ("%dM" % (size // 1000000)) if size >= 1000000 else (("%dk" % (size // 1000)) if size else "?")
             put(scr, 0, 1, "context neko", DIM | curses.A_BOLD)
             if n_agents:
@@ -213,9 +218,13 @@ def main(scr):
             else:
                 st = {"busy": ("? thinking", C(0)), "wait": ("! waiting for you", C(2))}.get(mode, ("- idle", DIM))
             put(scr, 0, 15, st[0], st[1])
-            put(scr, 1, 1, "█" * fill, col)
+            # 起動時点 (システムプロンプト等) は ▒、それ以降の会話で使った分は █
+            put(scr, 1, 1, "▒" * bfill, col)
+            put(scr, 1, 1 + bfill, "█" * (fill - bfill), col)
             put(scr, 1, 1 + fill, "░" * (bw - fill), DIM)
             put(scr, 1, 2 + bw, "%3d%% / %s" % (int(used), size_s), col | curses.A_BOLD)
+            if base >= 1:
+                put(scr, 1, 2 + bw + len("%3d%% / %s" % (int(used), size_s)) + 1, "(起動時 %d%%)" % int(base), DIM)
             put(scr, 2, 1, label, col | curses.A_BOLD)
             put(scr, 2, 2 + sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in label), str(state.get("model", "")), DIM)
 

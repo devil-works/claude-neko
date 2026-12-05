@@ -21,12 +21,23 @@ size = cw.get("context_window_size") or 0
 try:
     D = os.environ.get("NEKO_DIR") or os.path.expanduser("~/.claude/statusline")
     os.makedirs(D, exist_ok=True)
-    st = D + "/state.json"
+    # 同時に動く複数セッションが混ざらないよう、tmux ペインごとにファイルを分ける
+    pane = os.environ.get("TMUX_PANE", "").lstrip("%")
+    st = D + ("/state-%s.json" % pane if pane else "/state.json")
+    sid = d.get("session_id") or ""
+    # 起動時の使用率 (システムプロンプト分) を同一セッションの間だけ保持する。
+    # 最初の応答前は used が 0 なので、0 より大きい値が来た最初の時点を起動時とみなす
+    try:
+        prev = json.load(open(st))
+        base = (prev.get("base") or 0) if prev.get("session_id") == sid else 0
+    except Exception:
+        base = 0
+    base = base or used
     tmp = st + ".tmp"
     with open(tmp, "w") as f:
-        json.dump({"used": used, "size": size,
+        json.dump({"used": used, "base": min(base, used), "size": size,
                    "model": (d.get("model") or {}).get("display_name") or "",
-                   "session_id": d.get("session_id") or "",
+                   "session_id": sid,
                    "ts": time.time()}, f)
     os.replace(tmp, st)
 except Exception:

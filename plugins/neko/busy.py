@@ -11,7 +11,10 @@ except Exception:
     d = {}
 D = os.environ.get("NEKO_DIR") or os.path.expanduser("~/.claude/statusline")
 os.makedirs(D, exist_ok=True)
-BUSY, AGENTS = D + "/busy.json", D + "/agents.json"
+# cat.py と同じく tmux ペインごとにファイルを分ける (tmux 外なら共通の名前)
+PANE = os.environ.get("TMUX_PANE", "").lstrip("%")
+SUF = "-" + PANE if PANE else ""
+BUSY, AGENTS = D + "/busy%s.json" % SUF, D + "/agents%s.json" % SUF
 
 def write(path, obj):
     tmp = path + ".tmp"
@@ -32,6 +35,13 @@ with open(D + "/.lock", "w") as lk:
         write(BUSY, {"state": state, "ts": time.time(), "session_id": d.get("session_id", "")})
         if cmd == "end":
             write(AGENTS, {"agents": {}})
+            # ペインごとのファイルは閉じたら不要なので消す (tmux 外の共通ファイルは残す)
+            if SUF:
+                for f in (D + "/state%s.json" % SUF, BUSY, AGENTS):
+                    try:
+                        os.remove(f)
+                    except OSError:
+                        pass
     elif cmd == "agent_start":
         a = load(AGENTS).get("agents", {})
         aid = str(d.get("agent_id") or d.get("agentId") or ("anon-%d" % int(time.time() * 1000)))
