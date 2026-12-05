@@ -25,6 +25,12 @@ TAIL = ["~", "-", "~", "_"]
 THINK = [".", "o", "?", "?", "?", " "]
 FLAME = [" ) ( ", " ( ) ", ") ( )", "( ) ("]
 
+# サブスクの利用枠: (state.json のキー, 表示名, リセット時刻の書式)
+RATES = [("five_hour", "5時間", "%H:%M"), ("seven_day", "週", "%m/%d %H:%M")]
+
+def dwidth(s):
+    return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in s)
+
 def mood_of(used):
     for i, m in enumerate(MOODS):
         if used < m[0]:
@@ -57,6 +63,60 @@ def put(win, y, x, s, attr=0):
         win.addstr(y, x, s, attr)
     except curses.error:
         pass
+
+def bar(used, bw, base=0.0):
+    """(起動時分, それ以降, 空き) の 3 区間の長さ"""
+    fill = int(round(used / 100.0 * bw))
+    bfill = min(fill, int(round(base / 100.0 * bw)))
+    return bfill, fill - bfill, bw - fill
+
+def left_panel(state, mode, n_agents, used, base, size, col, label, w, h, C, DIM, now):
+    """左側に描く (y, x, 文字列, 属性) の一覧"""
+    ops = []
+    bw = max(10, min(30, w - 10 - 30))
+    size_s = ("%dM" % (size // 1000000)) if size >= 1000000 else (("%dk" % (size // 1000)) if size else "?")
+    ops.append((0, 1, "context neko", DIM | curses.A_BOLD))
+    if n_agents:
+        st = ("~ conducting %d agents" % n_agents, C(0))
+    else:
+        st = {"busy": ("? thinking", C(0)), "wait": ("! waiting for you", C(2))}.get(mode, ("- idle", DIM))
+    ops.append((0, 15, st[0], st[1]))
+    # 起動時点 (システムプロンプト等) は ▒、それ以降の会話で使った分は █
+    b, f, e = bar(used, bw, base)
+    ops += [(1, 1, "▒" * b, col), (1, 1 + b, "█" * f, col), (1, 1 + b + f, "░" * e, DIM)]
+    num = "%3d%% / %s" % (int(used), size_s)
+    ops.append((1, 2 + bw, num, col | curses.A_BOLD))
+    if base >= 1:
+        ops.append((1, 3 + bw + len(num), "(起動時 %d%%)" % int(base), DIM))
+    ops.append((2, 1, label, col | curses.A_BOLD))
+    ops.append((2, 2 + dwidth(label), str(state.get("model", "")), DIM))
+
+    # サブスクの利用枠。値が無い (未取得) とリセット時刻を過ぎた (古い) は数値を出さずに区別する
+    # コンテキストの区画との間を 1 行あけ、見出し "token" の下に並べる
+    rate = state.get("rate") if isinstance(state.get("rate"), dict) else None
+    if h > 4:
+        ops.append((4, 1, "token", DIM | curses.A_BOLD))
+    for i, (key, name, fmt) in enumerate(RATES):
+        y = 5 + i
+        if y >= h:
+            break
+        r = (rate or {}).get(key)
+        if not isinstance(r, dict) or r.get("used_percentage") is None:
+            ops += [(y, 1, "░" * bw, DIM), (y, 2 + bw, "  -%% %s枠 未取得" % name, DIM)]
+            continue
+        resets = r.get("resets_at") or 0
+        if resets and now >= resets:
+            ops += [(y, 1, "░" * bw, DIM), (y, 2 + bw, "  -%% %s枠 リセット済み" % name, DIM)]
+            continue
+        pct = max(0.0, min(100.0, float(r["used_percentage"])))
+        rc = C(mood_of(pct)[1][4] - 1)
+        _, f, e = bar(pct, bw)
+        ops += [(y, 1, "█" * f, rc), (y, 1 + f, "░" * e, DIM)]
+        txt = "%3d%% %s枠" % (int(pct), name)
+        ops.append((y, 2 + bw, txt, rc | curses.A_BOLD))
+        if resets:
+            ops.append((y, 3 + bw + dwidth(txt), time.strftime(fmt, time.localtime(resets)) + " まで", DIM))
+    return ops
 
 def main(scr):
     curses.curs_set(0)
@@ -121,7 +181,9 @@ def main(scr):
         # 子猫はメインのターンが終わっても (mode が idle/wait でも) 走り終わるまで表示する
         n_agents = sum(1 for a in agents.get("agents", {}).values() if now - a.get("ts", 0) < AGENT_TTL) if has else 0
         cw, chh = 10, 4
-        min_x = 48 if w > 40 else 0
+        # 左側 (バーと数値) を先に組み立て、猫はその右だけを歩く
+        left = left_panel(state, mode, n_agents, used, base, size, col, label, w, h, C, DIM, now) if w > 40 else []
+        min_x = max([x + dwidth(t) for _, x, t, _ in left] + [0]) + 2 if left else 0
         max_x = max(min_x, w - cw - 1)
         if pos is None:
             pos = float(max_x)
@@ -206,27 +268,8 @@ def main(scr):
         if n_agents:
             put(scr, cy + 1, cx - 2, BATON[(frame // 2) % len(BATON)], C(2) | curses.A_BOLD)
 
-        # 左側: バーと数値
-        if w > 40:
-            bw = max(10, min(30, w - cw - 30))
-            fill = int(round(used / 100.0 * bw))
-            bfill = min(fill, int(round(base / 100.0 * bw)))
-            size_s = ("%dM" % (size // 1000000)) if size >= 1000000 else (("%dk" % (size // 1000)) if size else "?")
-            put(scr, 0, 1, "context neko", DIM | curses.A_BOLD)
-            if n_agents:
-                st = ("~ conducting %d agents" % n_agents, C(0))
-            else:
-                st = {"busy": ("? thinking", C(0)), "wait": ("! waiting for you", C(2))}.get(mode, ("- idle", DIM))
-            put(scr, 0, 15, st[0], st[1])
-            # 起動時点 (システムプロンプト等) は ▒、それ以降の会話で使った分は █
-            put(scr, 1, 1, "▒" * bfill, col)
-            put(scr, 1, 1 + bfill, "█" * (fill - bfill), col)
-            put(scr, 1, 1 + fill, "░" * (bw - fill), DIM)
-            put(scr, 1, 2 + bw, "%3d%% / %s" % (int(used), size_s), col | curses.A_BOLD)
-            if base >= 1:
-                put(scr, 1, 2 + bw + len("%3d%% / %s" % (int(used), size_s)) + 1, "(起動時 %d%%)" % int(base), DIM)
-            put(scr, 2, 1, label, col | curses.A_BOLD)
-            put(scr, 2, 2 + sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in label), str(state.get("model", "")), DIM)
+        for y, x, t, a in left:
+            put(scr, y, x, t, a)
 
         scr.refresh()
         frame += 1

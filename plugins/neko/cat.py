@@ -38,6 +38,9 @@ try:
         json.dump({"used": used, "base": min(base, used), "size": size,
                    "model": (d.get("model") or {}).get("display_name") or "",
                    "session_id": sid,
+                   # サブスクの利用枠 (5 時間・7 日)。サブスク以外や最初の応答前は無いので空のまま
+                   "rate": {k: v for k, v in (d.get("rate_limits") or {}).items()
+                            if k in ("five_hour", "seven_day") and isinstance(v, dict)},
                    "ts": time.time()}, f)
     os.replace(tmp, st)
 except Exception:
