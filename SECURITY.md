@@ -11,9 +11,9 @@ The code is about 700 lines in total, so reading it to check is recommended.
 | Area | Details |
 |---|---|
 | Runs | `bash`, `python3` (standard library only), `tmux` |
-| Writes | Only `state[-<pane>].json` / `busy[-<pane>].json` / `agents[-<pane>].json` / `.lock` under `~/.claude/statusline/` (`<pane>` is the tmux pane id; a session deletes its own pane's files when it ends) (changeable with `NEKO_DIR`) |
+| Writes | Only `state[-<pane>].json` / `busy[-<pane>].json` / `agents[-<pane>].json` / `.lock` under `~/.claude/statusline/` (`<pane>` is the tmux pane id; a session deletes its own pane's files when it ends, along with state files not updated for over a day) (changeable with `NEKO_DIR`) |
 | tmux | Creates and removes panes in its own window, inserts paths into the prompt with `send-keys`, `set-buffer` |
-| Reads | tree reads only file names under its root directory, never file contents. To pick the display language, only the `language` value of `~/.claude/settings.json` (under `CLAUDE_CONFIG_DIR` if set) is read |
+| Reads | tree reads only file names in the directories it shows (starting from its root, or a parent you move up to with `u`), never file contents. To pick the display language, only the `language` value of `~/.claude/settings.json` (under `CLAUDE_CONFIG_DIR` if set) is read |
 
 ## What they don't do
 

@@ -5,7 +5,7 @@ English | [日本語](README.ja.md)
 Two plugins for keeping Claude Code in tmux.
 
 - **neko** — a cat whose face changes with how much context is left. It appears in a pane below `claude` when you start it, moves around while Claude works, and lines up kittens while subagents run
-- **tree** — a directory tree in a left pane. `Enter` / right-click inserts the selected path into Claude's prompt, `y` copies it to the tmux buffer
+- **tree** — a directory tree in a left pane. `Enter` / right-click inserts the selected path into Claude's prompt, `y` copies it to the tmux buffer, `u` / Backspace moves up to the parent directory
 
 Requires tmux and python3 (standard library only). Works on Linux, macOS and WSL. It assumes you start `claude` inside tmux; outside tmux, no panes are opened.
 
@@ -77,7 +77,7 @@ The language is chosen when a pane opens. After changing it, restart Claude or r
 
 ## State files
 
-The plugins write `state-<pane>.json` / `busy-<pane>.json` / `agents-<pane>.json` to `~/.claude/statusline/`. `<pane>` is the id of the tmux pane Claude runs in (`5` for `%5`), so cats don't mix even with several sessions open at once. Per-pane files are deleted when the session ends. Outside tmux, shared names such as `state.json` are used. Set `NEKO_DIR` to change the location.
+The plugins write `state-<pane>.json` / `busy-<pane>.json` / `agents-<pane>.json` to `~/.claude/statusline/`. `<pane>` is the id of the tmux pane Claude runs in (`5` for `%5`), so cats don't mix even with several sessions open at once. Per-pane files are deleted when the session ends, and when any session ends, state files not updated for over a day (left behind when Claude was killed) are deleted too. Outside tmux, shared names such as `state.json` are used. Set `NEKO_DIR` to change the location.
 
 In the context bar, `▒` is what was already used at startup (system prompt and so on) and `█` is what the conversation has added since.
 

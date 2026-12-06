@@ -2,7 +2,7 @@
 # Claude Code の hook から呼ばれ、猫ペイン用に稼働状態と並列エージェント数を書き出す
 # 使い方: busy.py prompt|busy|idle|wait|end|agent_start|agent_stop  (stdin に hook の JSON)
 # 子猫 (agents.json) は agent_stop と end でしか消さない。idle/prompt で消すとバックグラウンド実行中の子猫が消えてしまう
-import fcntl, json, os, sys, time
+import fcntl, json, os, re, sys, time
 
 cmd = sys.argv[1] if len(sys.argv) > 1 else "idle"
 try:
@@ -21,6 +21,20 @@ def write(path, obj):
     with open(tmp, "w") as f:
         json.dump(obj, f)
     os.replace(tmp, path)
+
+STALE = 86400   # これより長く更新のない状態ファイルは取り残しとみなす
+STALE_RE = re.compile(r"^(state|busy|agents)(-\d+)?\.json(\.tmp)?$")
+
+def sweep():
+    """Claude が強制終了されて SessionEnd が来なかったペインのファイルを消す"""
+    now = time.time()
+    for n in os.listdir(D):
+        f = os.path.join(D, n)
+        try:
+            if STALE_RE.match(n) and now - os.path.getmtime(f) > STALE:
+                os.remove(f)
+        except OSError:
+            pass
 
 def load(path):
     try:
@@ -42,6 +56,7 @@ with open(D + "/.lock", "w") as lk:
                         os.remove(f)
                     except OSError:
                         pass
+            sweep()
     elif cmd == "agent_start":
         a = load(AGENTS).get("agents", {})
         aid = str(d.get("agent_id") or d.get("agentId") or ("anon-%d" % int(time.time() * 1000)))

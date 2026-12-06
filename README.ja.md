@@ -5,7 +5,7 @@
 Claude Code を tmux で飼うための 2 つのプラグイン。
 
 - **neko** — コンテキスト残量で表情が変わる猫。`claude` を起動すると下ペインに自動で現れ、作業中は動き、サブエージェントが走ると子猫が並ぶ
-- **tree** — 左ペインのディレクトリツリー。`Enter` / 右クリックで選んだパスを Claude のプロンプトへ挿入、`y` で tmux バッファへコピー
+- **tree** — 左ペインのディレクトリツリー。`Enter` / 右クリックで選んだパスを Claude のプロンプトへ挿入、`y` で tmux バッファへコピー、`u` / Backspace で親ディレクトリへ移動
 
 依存は tmux と python3（標準ライブラリのみ）。Linux / macOS / WSL で動く。tmux の中で `claude` を起動することが前提で、tmux が無い環境ではペインは開かない。
 
@@ -77,7 +77,7 @@ claude-neko --resume
 
 ## 状態ファイル
 
-`~/.claude/statusline/` に `state-<pane>.json` / `busy-<pane>.json` / `agents-<pane>.json` を書く。`<pane>` は Claude が動いている tmux ペインの id（`%5` なら `5`）で、同時に複数のセッションを開いても猫どうしが混ざらない。ペインごとのファイルはセッション終了時に消える。tmux の外では `state.json` などの共通の名前になる。環境変数 `NEKO_DIR` で場所を変えられる。
+`~/.claude/statusline/` に `state-<pane>.json` / `busy-<pane>.json` / `agents-<pane>.json` を書く。`<pane>` は Claude が動いている tmux ペインの id（`%5` なら `5`）で、同時に複数のセッションを開いても猫どうしが混ざらない。ペインごとのファイルはセッション終了時に消える。Claude が強制終了されて残ったファイルも、どれかのセッションが終わるときに、1 日以上更新のないものを消す。tmux の外では `state.json` などの共通の名前になる。環境変数 `NEKO_DIR` で場所を変えられる。
 
 バーの `▒` は起動時点（システムプロンプトなど）で埋まっていた分、`█` はそれ以降の会話で増えた分。
 
